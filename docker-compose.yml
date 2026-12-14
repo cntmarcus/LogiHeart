@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: logiheart-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-logiheart}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-logiheart_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-logiheart_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-logiheart} -d ${POSTGRES_DB:-logiheart_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: logiheart-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api-core:
+    build: ./api-core
+    container_name: logiheart-api-core
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api-core/app:/app/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  monitoring-engine:
+    build: ./monitoring-engine
+    container_name: logiheart-monitoring-engine
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  notification-worker:
+    build: ./notification-worker
+    container_name: logiheart-notification-worker
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
