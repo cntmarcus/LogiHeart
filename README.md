@@ -1,6 +1,6 @@
 # 🚛 LogiHeart
 
-> **Status do Projeto:** 🚧 Em desenvolvimento ativo (Fases 1 e 2 concluídas — Fundação, Autenticação e Histórico de Viagens).
+> **Status do Projeto:** 🚧 Em desenvolvimento ativo.
 
 O **LogiHeart** é uma plataforma SaaS voltada para logística e transporte rodoviário de longa distância. O objetivo é ser um copiloto inteligente para caminhoneiros: através de um chat natural, o motorista poderá consultar rotas, distância, tempo estimado, condições climáticas, tráfego e ocorrências na via em uma única pergunta, visualizando o trajeto no mapa e ativando alertas em tempo real com um clique.
 
