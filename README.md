@@ -49,7 +49,7 @@ Motoristas de carga precisam checar vários aplicativos diferentes antes e duran
 ## 🏗️ Arquitetura do Sistema
 
 ```text
-logiheart/
+LogiHeart/
 ├── api-core/                  # API web, Auth, Histórico de Chat, Mapa e Agente IA (Python + FastAPI)
 │   ├── app/
 │   │   ├── core/              # Configurações, conexão DB/Redis e segurança (JWT/Bcrypt)
