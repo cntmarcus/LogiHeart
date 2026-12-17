@@ -94,7 +94,7 @@ logiheart/
 1. **Clone o repositório:**
    ```bash
    git clone https://github.com/cntmarcus/LogiHeart
-   cd logiheart
+   cd  LogiHeart
    ```
 
 2. **Configure as variáveis de ambiente:**
