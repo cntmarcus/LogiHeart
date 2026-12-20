@@ -1,10 +1,7 @@
 # 🚛 LogiHeart
 
-<<<<<<< HEAD
 > Status do Projeto: 🚧 Em desenvolvimento ativo.
-=======
 > **Status do Projeto:** 🚧 Em desenvolvimento ativo 
->>>>>>> 45fdd10 (chore: reestruturacao do banco, templates Jinja2, setup do Ollama/CrewAI e organizacao dos arquivos)
 
 O **LogiHeart** é uma plataforma SaaS voltada para logística e transporte rodoviário de longa distância. O objetivo é ser um copiloto inteligente para caminhoneiros: através de um chat natural, o motorista poderá consultar rotas, distância, tempo estimado, condições climáticas e o histórico de ocorrências nas principais BRs do Brasil em uma única pergunta, visualizando o trajeto no mapa e ativando alertas em tempo real com um clique.
 
@@ -14,7 +11,6 @@ O **LogiHeart** é uma plataforma SaaS voltada para logística e transporte rodo
 
 Motoristas de carga precisam checar vários aplicativos diferentes antes e durante uma viagem (mapas, previsão do tempo, boletins de trânsito e acidentes). O LogiHeart centraliza tudo isso em uma única interface conversacional baseada em **arquitetura de custo zero**, combinando um agente de IA com APIs públicas e um motor de monitoramento concorrente.
 
-cat << 'EOF' > MAPA_MENTAL.md
 # 🧠 Mapa Mental - Arquitetura Oficial LogiHeart
 
 > **Visão:** Copiloto inteligente de custo zero para caminhoneiros e logística rodoviária, centralizando rotas, clima, ocorrências da PRF e alertas em tempo real em uma única plataforma.
@@ -24,10 +20,8 @@ cat << 'EOF' > MAPA_MENTAL.md
 ## ⚔️ Arquitetura & Divisão de Poderes (Python vs. Go)
 
 ```text
-<<<<<<< HEAD
 LogiHeart/
 ├── api-core/                  # API web, Auth, Histórico de Chat, Mapa e Agente IA (Python + FastAPI)
-=======
 LOGIHEART (Microsserviços)
 │
 ├── 🐍 PYTHON (api-core + notification-worker) — Cérebro, Dados & Interface
@@ -112,7 +106,6 @@ Motorista pergunta no chat.html ("Como está a rota e o clima de SP até Curitib
 ```text
 LogiHeart/
 ├── api-core/
->>>>>>> 45fdd10 (chore: reestruturacao do banco, templates Jinja2, setup do Ollama/CrewAI e organizacao dos arquivos)
 │   ├── app/
 │   │   ├── core/          # database.py, security.py (JWT + bcrypt)
 │   │   ├── crew_ai/       # crew.py, config/, knowledge/apis_docs.md, tools/
@@ -155,7 +148,6 @@ LogiHeart/
 
 ## 🗺️ Roadmap e Progresso Atual
 
-<<<<<<< HEAD
 ### Pré-requisitos
 - [Docker](https://docker.com) e [Docker Compose](https://docker.com) instalados.
 
@@ -182,13 +174,11 @@ LogiHeart/
    - **Interface Web (Login / Cadastro):** `http://localhost:8000/login`
    - **Documentação da API (Swagger):** `http://localhost:8000/docs`
    - **Health Check:** `http://localhost:8000/health`
-=======
 * [x] **Fase 1 — Fundação e Banco de Dados:** Estrutura de microsserviços, Docker Compose (PostgreSQL 16 + Redis 7), `database/schema.sql`, `models.py` e endpoint `/health`.
 * [x] **Fase 2 — Acesso, Templates e Histórico:** Autenticação (`bcrypt` + JWT em cookies `HttpOnly`), CRUD de conversas/viagens e estrutura dos 6 templates Jinja2.
 * [ ] **Fase 3 — Agente Custo Zero + Motor Go:** Integração CrewAI + Ollama (`apis_docs.md`) acionando o Go sob demanda para Nominatim, OSRM, Open-Meteo e consultas no banco.
 * [ ] **Fase 4 — Mapa Visual e Chat Interativo:** Envio assíncrono no chat e renderização de rotas com Leaflet.js + persistência de `map_data` em JSONB.
 * [ ] **Fase 5 — Monitoramento e Alertas Opcionais:** Configuração de raio/canais pelo usuário (`route_watches` + `notification_channels`), loop de mudança de estado em Go + Redis Pub/Sub + `notification-worker`.
->>>>>>> 45fdd10 (chore: reestruturacao do banco, templates Jinja2, setup do Ollama/CrewAI e organizacao dos arquivos)
 
 ---
 
