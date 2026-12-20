@@ -21,7 +21,7 @@ CREATE TABLE conversations (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. Mensagens do Chat (Perguntas, Respostas do Agente e Dados do Mapa)
+-- 3. Mensagens do Chat (Perguntas do Motorista e Respostas do Agente)
 CREATE TABLE messages (
     id BIGSERIAL PRIMARY KEY,
     conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -44,9 +44,8 @@ CREATE TABLE route_watches (
     destination_name VARCHAR(255),
     destination_lat DOUBLE PRECISION,
     destination_lng DOUBLE PRECISION,
-    -- Preferências clicáveis pelo usuário no front-end (apenas Clima e Acidentes)
+    -- Preferências clicáveis pelo usuário no front-end (Clima e Tempo)
     notify_weather BOOLEAN NOT NULL DEFAULT TRUE,
-    notify_accidents BOOLEAN NOT NULL DEFAULT TRUE,
     -- Controle de execução e detecção de mudança de estado (Anti-Spam)
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     current_status VARCHAR(20) NOT NULL DEFAULT 'normal'
@@ -56,13 +55,13 @@ CREATE TABLE route_watches (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 5. Ocorrências na Estrada (Base de Acidentes, Interdições e Clima para o Agente e o Go)
+-- 5. Ocorrências e Condições de Clima e Tempo (Monitorado pelo Go via Open-Meteo)
 CREATE TABLE road_incidents (
     id SERIAL PRIMARY KEY,
     highway VARCHAR(100) NOT NULL, -- Ex: 'BR-116 (Via Dutra)', 'SP-150 (Via Anchieta)'
     description TEXT NOT NULL,
-    incident_type VARCHAR(30) NOT NULL CHECK (incident_type IN ('accident', 'roadblock', 'weather')),
-    severity VARCHAR(20) NOT NULL CHECK (severity IN ('warning', 'critical')),
+    incident_type VARCHAR(30) NOT NULL DEFAULT 'weather' CHECK (incident_type IN ('weather')),
+    severity VARCHAR(20) NOT NULL DEFAULT 'normal' CHECK (severity IN ('normal', 'warning', 'critical')),
     lat DOUBLE PRECISION NOT NULL,
     lng DOUBLE PRECISION NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -70,11 +69,12 @@ CREATE TABLE road_incidents (
     resolved_at TIMESTAMP WITH TIME ZONE
 );
 
--- 6. Histórico de Alertas Disparados (Apenas Clima e Acidentes)
+
+-- 6. Histórico de Alertas Disparados (Clima e Tempo)
 CREATE TABLE route_alerts (
     id SERIAL PRIMARY KEY,
     watch_id INTEGER NOT NULL REFERENCES route_watches(id) ON DELETE CASCADE,
-    alert_type VARCHAR(30) NOT NULL CHECK (alert_type IN ('weather', 'accident')),
+    alert_type VARCHAR(30) NOT NULL DEFAULT 'weather' CHECK (alert_type IN ('weather')),
     severity VARCHAR(20) NOT NULL CHECK (severity IN ('warning', 'critical')),
     message TEXT NOT NULL,
     started_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,

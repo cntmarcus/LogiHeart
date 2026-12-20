@@ -48,7 +48,6 @@ class RouteWatch(Base):
     destination_lat = Column(Float, nullable=True)
     destination_lng = Column(Float, nullable=True)
     notify_weather = Column(Boolean, nullable=False, default=True)
-    notify_accidents = Column(Boolean, nullable=False, default=True)
     is_active = Column(Boolean, nullable=False, default=True)
     current_status = Column(String(20), nullable=False, default="normal")
     interval_seconds = Column(Integer, nullable=False, default=300)
