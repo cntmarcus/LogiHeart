@@ -1,27 +1,20 @@
 # 🚛 LogiHeart
 
-> Status do Projeto: 🚧 Em desenvolvimento ativo.
-> **Status do Projeto:** 🚧 Em desenvolvimento ativo 
+> **Status do Projeto:** 🚧 Em desenvolvimento ativo.
 
-O **LogiHeart** é uma plataforma SaaS voltada para logística e transporte rodoviário de longa distância. O objetivo é ser um copiloto inteligente para caminhoneiros: através de um chat natural, o motorista poderá consultar rotas, distância, tempo estimado, condições climáticas e o histórico de ocorrências nas principais BRs do Brasil em uma única pergunta, visualizando o trajeto no mapa e ativando alertas em tempo real com um clique.
+O **LogiHeart** é uma plataforma SaaS voltada para logística e transporte rodoviário de longa distância. O objetivo é ser um copiloto inteligente para caminhoneiros: através de um chat natural, o motorista poderá consultar rotas, distância, tempo estimado, condições climáticas e o histórico de ocorrências nas principais BRs do Brasil em uma única pergunta, ativando alertas em tempo real com um clique.
 
 ---
 
-## 🎯 O que o projeto vai resolver
+## 🎯 O que o projeto resolve
 
-Motoristas de carga precisam checar vários aplicativos diferentes antes e durante uma viagem (mapas, previsão do tempo, boletins de trânsito e acidentes). O LogiHeart centraliza tudo isso em uma única interface conversacional baseada em **arquitetura de custo zero**, combinando um agente de IA com APIs públicas e um motor de monitoramento concorrente.
-
-# 🧠 Mapa Mental - Arquitetura Oficial LogiHeart
-
-> **Visão:** Copiloto inteligente de custo zero para caminhoneiros e logística rodoviária, centralizando rotas, clima, ocorrências da PRF e alertas em tempo real em uma única plataforma.
+Motoristas de carga precisam checar vários aplicativos diferentes antes e durante uma viagem (rotas, previsão do tempo, boletins de trânsito e acidentes). O LogiHeart centraliza tudo isso em uma única interface conversacional baseada em **arquitetura de custo zero**, combinando um agente de IA com APIs públicas e um motor de monitoramento concorrente.
 
 ---
 
 ## ⚔️ Arquitetura & Divisão de Poderes (Python vs. Go)
 
 ```text
-LogiHeart/
-├── api-core/                  # API web, Auth, Histórico de Chat, Mapa e Agente IA (Python + FastAPI)
 LOGIHEART (Microsserviços)
 │
 ├── 🐍 PYTHON (api-core + notification-worker) — Cérebro, Dados & Interface
@@ -29,7 +22,7 @@ LOGIHEART (Microsserviços)
 │   │   ├── login.html & register.html ──► Acesso seguro (JWT HttpOnly + bcrypt)
 │   │   ├── dashboard.html ──────────────► Pulso atual (KPIs do mês mais recente)
 │   │   ├── consultas_prf.html ──────────► Filtros -> Cards, Gráfico e Tabela dinâmicos
-│   │   └── chat.html ───────────────────► Chat IA + Histórico + Mapa Leaflet.js
+│   │   └── chat.html ───────────────────► Chat IA + Histórico de Consultas
 │   │
 │   ├── 🤖 Inteligência (CrewAI + Ollama)
 │   │   ├── knowledge/apis_docs.md ──────► Regras de negócio e parâmetros das APIs
@@ -54,6 +47,7 @@ LOGIHEART (Microsserviços)
 ## 🔄 Fluxos de Execução
 
 ### 1. Pergunta no Chat (Tempo Real — Sem Timer)
+
 ```text
 Motorista pergunta no chat.html ("Como está a rota e o clima de SP até Curitiba?")
        │
@@ -64,17 +58,17 @@ Motorista pergunta no chat.html ("Como está a rota e o clima de SP até Curitib
        │
        └──► 🐹 Go (Via Sob Demanda) ──► Chama em paralelo e devolve JSON fresco:
                                           • Nominatim (OpenStreetMap) -> Geocodificação
-                                          • OSRM ---------------------> Rota, km e tempo
+                                          • OSRM ---------------------> Distância (km) e tempo
                                           • Open-Meteo ---------------> Clima na rota
                                           │
                                           ▼
-🐍 CrewAI + Ollama responde no Chat, salva map_data (JSONB) e desenha o mapa Leaflet.js
+🐍 CrewAI + Ollama responde no Chat em texto direto e salva no PostgreSQL
 ```
 
 ### 2. Vigília Automática & Alertas Opcionais (Segundo Plano — Com Timer)
 
 ```text
-1. ⏱️ Loop do Go (pgxpool + Goroutines) Timer do Go bate (só onde is_active = TRUE no route_watches)
+1. ⏱️ Loop do Go (pgxpool + Goroutines) bate o timer (só onde is_active = TRUE no route_watches)
        │
        ▼
 2. 🌦️ Go consulta Open-Meteo (clima no raio da cidade base)
@@ -95,11 +89,27 @@ Motorista pergunta no chat.html ("Como está a rota e o clima de SP até Curitib
 5. 📨 Go salva no Postgres (route_alerts) e publica no Redis Pub/Sub
        │
        ▼
-6. 🔔 notification-worker (Python) só pega a mensagem pronta e envia!
-
+6. 🔔 notification-worker (Python) pega a mensagem pronta e envia nos canais ativos
 ```
 
+---
 
+## 🗄️ Estrutura do Banco de Dados (`database/schema.sql`)
+
+O projeto utiliza **PostgreSQL 16** dividido em 8 tabelas principais com índices otimizados para consultas temporais e vigília concorrente:
+
+| Tabela | Responsabilidade | Principais Colunas |
+| :--- | :--- | :--- |
+| **`users`** | Cadastro e autenticação dos motoristas | `id`, `name`, `email`, `password_hash`, `created_at` |
+| **`conversations`** | Sessões de conversa na barra lateral do chat | `id`, `user_id`, `title`, `created_at`, `updated_at` |
+| **`messages`** | Histórico de perguntas do motorista e respostas da IA | `id`, `conversation_id`, `sender` (`user`/`assistant`), `content`, `created_at` |
+| **`route_watches`** | Regras de vigília por raio/rota lidas pelo motor em Go | `id`, `user_id`, `origin_name`, `origin_lat/lng`, `radius_km`, `destination_*`, `notify_weather`, `notify_accidents`, `is_active`, `current_status`, `next_check_at` |
+| **`road_incidents`** | Ocorrências ativas na estrada (acidentes, interdições, clima) | `id`, `highway`, `description`, `incident_type`, `severity`, `lat`, `lng`, `is_active` |
+| **`route_alerts`** | Histórico de alertas disparados na mudança de estado | `id`, `watch_id`, `alert_type`, `severity`, `message`, `started_at`, `resolved_at` |
+| **`notification_channels`** | Canais de entrega escolhidos pelo motorista | `id`, `user_id`, `type` (`web_push`, `discord`, `email`, `webhook`, `telegram`), `target`, `is_active` |
+| **`prf_accident_stats`** | Base histórica da PRF com dimensão temporal (dia/mês/ano) | `incident_date`, `year`, `month`, `uf`, `highway`, `accident_type`, `cause`, `total_accidents`, `total_deaths`, `total_injured` |
+
+---
 
 ## 📁 Estrutura do Repositório
 
@@ -127,7 +137,7 @@ LogiHeart/
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── database/
-│   └── schema.sql         # Tabelas PostgreSQL 16 (users, conversations, messages, route_watches, etc.)
+│   └── schema.sql         # Tabelas PostgreSQL 16 e índices de performance
 └── docker-compose.yml     # Orquestração dos serviços (PostgreSQL 16 + Redis 7 + Apps)
 ```
 
@@ -135,56 +145,33 @@ LogiHeart/
 
 ## ⚙️ Stack Tecnológica
 
-* **Backend & Web:** Python 3.11+, FastAPI, SQLAlchemy, Jinja2 (SSR), Tailwind CSS, Pydantic
-* **Orquestração Multi-Agentes (IA):** CrewAI + Ollama (100% local/custo zero) com RAG (`knowledge/apis_docs.md`)
-* **Autenticação:** JWT (HttpOnly Cookies) + Passlib/Bcrypt
-* **Motor Concorrente & Executor:** Go (`pgxpool`, *Goroutines*, `time.Ticker` para vigília automática + HTTP concorrente sob demanda)
-* **Worker de Notificações:** Python + Redis Pub/Sub (entrega opcional via E-mail, Telegram, Discord, Webhook ou Tela)
-* **Banco de Dados & Mensageria:** PostgreSQL 16 + Redis 7
-* **Infraestrutura:** Docker & Docker Compose
-* **Integrações Planejadas (Custo Zero):** OSRM, Nominatim (OpenStreetMap), Open-Meteo, Dados Abertos PRF e Leaflet.js
+- **Backend & Web:** Python 3.11+, FastAPI, SQLAlchemy, Jinja2 (SSR), Tailwind CSS, Pydantic
+- **Orquestração Multi-Agentes (IA):** CrewAI + Ollama (100% local / custo zero) com RAG (`knowledge/apis_docs.md`)
+- **Autenticação:** JWT (HttpOnly Cookies) + Passlib/Bcrypt
+- **Motor Concorrente & Executor:** Go (`pgxpool`, *Goroutines*, `time.Ticker` para vigília automática + HTTP concorrente sob demanda)
+- **Worker de Notificações:** Python + Redis Pub/Sub (entrega opcional via E-mail, Telegram, Discord, Webhook ou Tela)
+- **Banco de Dados & Mensageria:** PostgreSQL 16 + Redis 7
+- **Infraestrutura:** Docker & Docker Compose
+- **Integrações (Custo Zero):** OSRM, Nominatim (OpenStreetMap), Open-Meteo e Dados Abertos PRF
 
 ---
 
 ## 🗺️ Roadmap e Progresso Atual
 
-### Pré-requisitos
-- [Docker](https://docker.com) e [Docker Compose](https://docker.com) instalados.
-
-### Passo a passo
-
-1. **Clone o repositório:**
-   ```bash
-   git clone https://github.com/cntmarcus/LogiHeart
-   cd  LogiHeart
-   ```
-
-2. **Configure as variáveis de ambiente:**
-   ```bash
-   cp .env.example .env
-   ```
-   *(Ajuste as credenciais do banco e a `SECRET_KEY` do JWT no arquivo `.env` se desejar).*
-
-3. **Suba os containers:**
-   ```bash
-   docker compose up -d --build
-   ```
-
-4. **Acesse a aplicação:**
-   - **Interface Web (Login / Cadastro):** `http://localhost:8000/login`
-   - **Documentação da API (Swagger):** `http://localhost:8000/docs`
-   - **Health Check:** `http://localhost:8000/health`
-* [x] **Fase 1 — Fundação e Banco de Dados:** Estrutura de microsserviços, Docker Compose (PostgreSQL 16 + Redis 7), `database/schema.sql`, `models.py` e endpoint `/health`.
-* [x] **Fase 2 — Acesso, Templates e Histórico:** Autenticação (`bcrypt` + JWT em cookies `HttpOnly`), CRUD de conversas/viagens e estrutura dos 6 templates Jinja2.
-* [ ] **Fase 3 — Agente Custo Zero + Motor Go:** Integração CrewAI + Ollama (`apis_docs.md`) acionando o Go sob demanda para Nominatim, OSRM, Open-Meteo e consultas no banco.
-* [ ] **Fase 4 — Mapa Visual e Chat Interativo:** Envio assíncrono no chat e renderização de rotas com Leaflet.js + persistência de `map_data` em JSONB.
-* [ ] **Fase 5 — Monitoramento e Alertas Opcionais:** Configuração de raio/canais pelo usuário (`route_watches` + `notification_channels`), loop de mudança de estado em Go + Redis Pub/Sub + `notification-worker`.
+- [x] **Fase 1 — Fundação e Banco de Dados:** Estrutura de microsserviços, Docker Compose (PostgreSQL 16 + Redis 7), `database/schema.sql`, `models.py` e endpoint `/health`.
+- [x] **Fase 2 — Acesso, Templates e Histórico:** Autenticação (`bcrypt` + JWT em cookies `HttpOnly`), CRUD de conversas/viagens e estrutura dos 6 templates Jinja2.
+- [ ] **Fase 3 — Agente Custo Zero + Motor Go:** Integração CrewAI + Ollama (`apis_docs.md`) acionando o Go sob demanda para Nominatim, OSRM, Open-Meteo e consultas no banco.
+- [ ] **Fase 4 — Chat Interativo e Boletim da Rota:** Envio de perguntas no chat com exibição estruturada de distância, tempo estimado, clima e ocorrências + persistência no PostgreSQL.
+- [ ] **Fase 5 — Monitoramento e Alertas Opcionais:** Configuração de raio/canais pelo usuário (`route_watches` + `notification_channels`), loop de mudança de estado em Go + Redis Pub/Sub + `notification-worker`.
 
 ---
 
+## 🚀 Execução
 
+> 🚧 **Em desenvolvimento:** As instruções de instalação e execução serão adicionadas após a conclusão das próximas fases.
 
-## 🚀 Como rodar o projeto localmente
+---
 
-> 🚧 **Em andamento:** A estrutura dos serviços, banco de dados (`schema.sql`), modelos e templates já está montada. O guia completo de execução será finalizado assim que as próximas fases de código forem concluídas.
+## 📄 Licença
 
+Este projeto está sob a licença **MIT**. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
