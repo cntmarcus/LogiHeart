@@ -55,19 +55,20 @@ CREATE TABLE route_watches (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 5. Ocorrências e Condições de Clima e Tempo (Monitorado pelo Go via Open-Meteo)
-CREATE TABLE road_incidents (
+-- 5. Condições de Clima e Tempo nas Rodovias (Consultado/Monitorado via Open-Meteo)
+CREATE TABLE road_weather_conditions (
     id SERIAL PRIMARY KEY,
     highway VARCHAR(100) NOT NULL, -- Ex: 'BR-116 (Via Dutra)', 'SP-150 (Via Anchieta)'
     description TEXT NOT NULL,
-    incident_type VARCHAR(30) NOT NULL DEFAULT 'weather' CHECK (incident_type IN ('weather')),
+    condition_type VARCHAR(30) NOT NULL DEFAULT 'weather' CHECK (condition_type IN ('weather')),
     severity VARCHAR(20) NOT NULL DEFAULT 'normal' CHECK (severity IN ('normal', 'warning', 'critical')),
     lat DOUBLE PRECISION NOT NULL,
     lng DOUBLE PRECISION NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    reported_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    recorded_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     resolved_at TIMESTAMP WITH TIME ZONE
 );
+
 
 
 -- 6. Histórico de Alertas Disparados (Clima e Tempo)
@@ -138,6 +139,6 @@ ON conversations (user_id, updated_at DESC);
 CREATE INDEX idx_messages_conversation_time
 ON messages (conversation_id, created_at ASC);
 
-CREATE INDEX idx_road_incidents_active
-ON road_incidents (highway)
+CREATE INDEX idx_road_weather_conditions_active
+ON road_weather_conditions (highway)
 WHERE is_active = TRUE;

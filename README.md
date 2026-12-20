@@ -37,7 +37,7 @@ LOGIHEART (Microsserviços)
     │   └── Acionado pelo CrewAI/Ollama no Chat -> chama APIs e devolve JSON na hora
     │
     └── ⏱️ Via 2: Automático em Segundo Plano (Timer / 100% Opt-in)
-        ├── Checa Clima e Acidentes no raio da cidade base (route_watches)
+        ├── Checa condições climáticas no raio da cidade base (route_watches)
         ├── Trava Anti-Spam: só avisa se mudar o estado (normal / warning / critical)
         └── Publica mudanças de estado no Redis Pub/Sub para o Worker
 ```
@@ -54,12 +54,12 @@ Motorista pergunta no chat.html ("Como está a rota e o clima de SP até Curitib
        ▼
 🐍 CrewAI + Ollama lê knowledge/apis_docs.md e decide quais APIs chamar
        │
-       ├──► 🐍 database_tools.py ──► Busca histórico em prf_accident_stats / road_incidents
+       ├──► 🐍 database_tools.py ──► Busca histórico em prf_accident_stats / road_weather_conditions
        │
        └──► 🐹 Go (Via Sob Demanda) ──► Chama em paralelo e devolve JSON fresco:
                                           • Nominatim (OpenStreetMap) -> Geocodificação
                                           • OSRM ---------------------> Distância (km) e tempo
-                                          • Open-Meteo ---------------> Clima na rota
+                                          • Open-Meteo ---------------> Clima na rota (salvo no banco)
                                           │
                                           ▼
 🐍 CrewAI + Ollama responde no Chat em texto direto e salva no PostgreSQL
@@ -103,8 +103,8 @@ O projeto utiliza **PostgreSQL 16** dividido em 8 tabelas principais com índice
 | **`users`** | Cadastro e autenticação dos motoristas | `id`, `name`, `email`, `password_hash`, `created_at` |
 | **`conversations`** | Sessões de conversa na barra lateral do chat | `id`, `user_id`, `title`, `created_at`, `updated_at` |
 | **`messages`** | Histórico de perguntas do motorista e respostas da IA | `id`, `conversation_id`, `sender` (`user`/`assistant`), `content`, `created_at` |
-| **`route_watches`** | Regras de vigília por raio/rota lidas pelo motor em Go | `id`, `user_id`, `origin_name`, `origin_lat/lng`, `radius_km`, `destination_*`, `notify_weather`, `notify_accidents`, `is_active`, `current_status`, `next_check_at` |
-| **`road_incidents`** | Ocorrências ativas na estrada (acidentes, interdições, clima) | `id`, `highway`, `description`, `incident_type`, `severity`, `lat`, `lng`, `is_active` |
+| **`route_watches`** | Regras de vigília por raio/rota lidas pelo motor em Go | `id`, `user_id`, `origin_name`, `origin_lat/lng`, `radius_km`, `destination_*`, `notify_weather`, `is_active`, `current_status`, `next_check_at` |
+| **`road_weather_conditions`** | Condições climáticas consultadas e monitoradas nas rodovias | `id`, `highway`, `description`, `condition_type`, `severity`, `lat`, `lng`, `is_active` |
 | **`route_alerts`** | Histórico de alertas disparados na mudança de estado | `id`, `watch_id`, `alert_type`, `severity`, `message`, `started_at`, `resolved_at` |
 | **`notification_channels`** | Canais de entrega escolhidos pelo motorista | `id`, `user_id`, `type` (`web_push`, `discord`, `email`, `webhook`, `telegram`), `target`, `is_active` |
 | **`prf_accident_stats`** | Base histórica da PRF com dimensão temporal (dia/mês/ano) | `incident_date`, `year`, `month`, `uf`, `highway`, `accident_type`, `cause`, `total_accidents`, `total_deaths`, `total_injured` |
@@ -161,7 +161,7 @@ LogiHeart/
 - [x] **Fase 1 — Fundação e Banco de Dados:** Estrutura de microsserviços, Docker Compose (PostgreSQL 16 + Redis 7), `database/schema.sql`, `models.py` e endpoint `/health`.
 - [x] **Fase 2 — Acesso, Templates e Histórico:** Autenticação (`bcrypt` + JWT em cookies `HttpOnly`), CRUD de conversas/viagens e estrutura dos 6 templates Jinja2.
 - [ ] **Fase 3 — Agente Custo Zero + Motor Go:** Integração CrewAI + Ollama (`apis_docs.md`) acionando o Go sob demanda para Nominatim, OSRM, Open-Meteo e consultas no banco.
-- [ ] **Fase 4 — Chat Interativo e Boletim da Rota:** Envio de perguntas no chat com exibição estruturada de distância, tempo estimado, clima e ocorrências + persistência no PostgreSQL.
+- [ ] **Fase 4 — Chat Interativo e Boletim da Rota:** Envio de perguntas no chat com exibição estruturada de distância, tempo estimado, clima e estatísticas da PRF + persistência no PostgreSQL.
 - [ ] **Fase 5 — Monitoramento e Alertas Opcionais:** Configuração de raio/canais pelo usuário (`route_watches` + `notification_channels`), loop de mudança de estado em Go + Redis Pub/Sub + `notification-worker`.
 
 ---
