@@ -93,7 +93,7 @@ class NotificationChannel(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
-class PrfAccidentStats(Base):
+class PrfAccidentStat(Base):
     __tablename__ = "prf_accident_stats"
 
     id = Column(Integer, primary_key=True, index=True)

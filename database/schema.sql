@@ -93,6 +93,7 @@ CREATE TABLE notification_channels (
 );
 
 -- 8. Estatísticas Históricas da PRF (Dimensão Temporal: Dia, Mês e Ano)
+
 CREATE TABLE IF NOT EXISTS prf_accident_stats (
     id SERIAL PRIMARY KEY,
     incident_date DATE NOT NULL,
@@ -111,19 +112,16 @@ CREATE TABLE IF NOT EXISTS prf_accident_stats (
     imported_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_prf_stats_daily_slice UNIQUE (incident_date, uf, highway, accident_type, cause)
 );
-
 -- =====================================================================
 -- ÍNDICES DE PERFORMANCE
 -- =====================================================================
 
-CREATE INDEX IF NOT EXISTS idx_prf_stats_year_month_br
-ON prf_accident_stats (year, month, highway);
-
-CREATE INDEX IF NOT EXISTS idx_prf_stats_date_br
-ON prf_accident_stats (incident_date, highway);
-
-CREATE INDEX IF NOT EXISTS idx_prf_stats_uf_year_month
-ON prf_accident_stats (uf, year, month);
+CREATE INDEX IF NOT EXISTS ix_prf_accident_stats_id ON prf_accident_stats (id);
+CREATE INDEX IF NOT EXISTS ix_prf_accident_stats_incident_date ON prf_accident_stats (incident_date);
+CREATE INDEX IF NOT EXISTS ix_prf_accident_stats_year ON prf_accident_stats (year);
+CREATE INDEX IF NOT EXISTS ix_prf_accident_stats_month ON prf_accident_stats (month);
+CREATE INDEX IF NOT EXISTS ix_prf_accident_stats_uf ON prf_accident_stats (uf);
+CREATE INDEX IF NOT EXISTS ix_prf_accident_stats_highway ON prf_accident_stats (highway);
 
 CREATE INDEX idx_route_watches_next_check
 ON route_watches (next_check_at ASC)

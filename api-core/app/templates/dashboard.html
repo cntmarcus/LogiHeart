@@ -1,0 +1,637 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Monitor de Rotas PRF — Painel do Motorista</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root {
+      --bg-main: #2B2D31;
+      --bg-card: #3C3F45;
+      --border-subtle: #6B6F77;
+      --text-sand: #D7D1C6;
+      --text-light: #F3F1ED;
+      --accent-red: #C81D1D;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-light);
+    }
+
+    .card-custom {
+      background-color: var(--bg-card);
+      border: 1px solid rgba(107, 111, 119, 0.35);
+    }
+
+    .select-custom {
+      background-color: var(--bg-main);
+      color: var(--text-light);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .select-custom:focus {
+      border-color: var(--accent-red);
+      outline: none;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen font-sans antialiased">
+
+  <!-- CABEÇALHO E FILTROS -->
+  <header class="card-custom border-x-0 border-t-0 sticky top-0 z-20 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+
+      <div class="flex items-center gap-3">
+        <span
+          class="w-3 h-8 rounded-sm shrink-0"
+          style="background-color: #C81D1D;">
+        </span>
+
+        <div>
+          <h1 class="text-xl font-bold tracking-tight" style="color: #F3F1ED;">
+            Monitor de Ocorrências nas Rodovias (PRF)
+          </h1>
+
+          <p class="text-xs" style="color: #D7D1C6;">
+            Compare trechos, estados e períodos para planejar rotas mais seguras
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+
+        <select id="filtro-uf" class="select-custom rounded-lg px-3 py-2 text-sm">
+          <option value="">Todos os Estados (Brasil)</option>
+          <option value="AC">Acre (AC)</option>
+          <option value="AL">Alagoas (AL)</option>
+          <option value="AP">Amapá (AP)</option>
+          <option value="AM">Amazonas (AM)</option>
+          <option value="BA">Bahia (BA)</option>
+          <option value="CE">Ceará (CE)</option>
+          <option value="DF">Distrito Federal (DF)</option>
+          <option value="ES">Espírito Santo (ES)</option>
+          <option value="GO">Goiás (GO)</option>
+          <option value="MA">Maranhão (MA)</option>
+          <option value="MT">Mato Grosso (MT)</option>
+          <option value="MS">Mato Grosso do Sul (MS)</option>
+          <option value="MG">Minas Gerais (MG)</option>
+          <option value="PA">Pará (PA)</option>
+          <option value="PB">Paraíba (PB)</option>
+          <option value="PR">Paraná (PR)</option>
+          <option value="PE">Pernambuco (PE)</option>
+          <option value="PI">Piauí (PI)</option>
+          <option value="RJ">Rio de Janeiro (RJ)</option>
+          <option value="RN">Rio Grande do Norte (RN)</option>
+          <option value="RS">Rio Grande do Sul (RS)</option>
+          <option value="RO">Rondônia (RO)</option>
+          <option value="RR">Roraima (RR)</option>
+          <option value="SC">Santa Catarina (SC)</option>
+          <option value="SP">São Paulo (SP)</option>
+          <option value="SE">Sergipe (SE)</option>
+          <option value="TO">Tocantins (TO)</option>
+        </select>
+
+        <select id="filtro-mes" class="select-custom rounded-lg px-3 py-2 text-sm">
+          <option value="">Ano Inteiro</option>
+          <option value="1">Janeiro</option>
+          <option value="2">Fevereiro</option>
+          <option value="3">Março</option>
+          <option value="4">Abril</option>
+          <option value="5">Maio</option>
+          <option value="6">Junho</option>
+          <option value="7">Julho</option>
+          <option value="8">Agosto</option>
+          <option value="9">Setembro</option>
+          <option value="10">Outubro</option>
+          <option value="11">Novembro</option>
+          <option value="12">Dezembro</option>
+        </select>
+
+        <select id="filtro-ano" class="select-custom rounded-lg px-3 py-2 text-sm">
+            {% for ano in anos_disponiveis %}
+         <option value="{{ ano }}" {% if ano == ano_atual %}selected{% endif %}>{{ ano }}</option>
+            {% endfor %}
+        </select>
+
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- BLOCO 1: RESUMO GERAL -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+      <div class="card-custom rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider font-semibold" style="color: #D7D1C6;">
+          Total de Ocorrências
+        </span>
+
+        <div id="kpi-total" class="text-3xl font-extrabold mt-2" style="color: #F3F1ED;">
+          --
+        </div>
+
+        <p class="text-xs mt-1" style="color: #D7D1C6; opacity: 0.75;">
+          Registros no filtro selecionado
+        </p>
+      </div>
+
+      <div class="card-custom rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider font-semibold" style="color: #D7D1C6;">
+          Tendência vs. Mês Anterior
+        </span>
+
+        <div class="flex items-center gap-2 mt-2">
+          <span id="kpi-variacao" class="text-3xl font-extrabold">--</span>
+          <span id="kpi-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full">--</span>
+        </div>
+
+        <p id="kpi-comparativo-texto" class="text-xs mt-1" style="color: #D7D1C6; opacity: 0.75;">
+          Comparando mês de referência
+        </p>
+      </div>
+
+      <div class="card-custom rounded-xl p-5" style="border-left: 4px solid #C81D1D;">
+        <span class="text-xs uppercase tracking-wider font-semibold" style="color: #D7D1C6;">
+          Rodovia Mais Crítica
+        </span>
+
+        <div id="kpi-rodovia" class="text-3xl font-extrabold mt-2" style="color: #F3F1ED;">
+          --
+        </div>
+
+        <p class="text-xs mt-1" style="color: #D7D1C6; opacity: 0.75;">
+          Maior concentração de ocorrências
+        </p>
+      </div>
+
+      <div class="card-custom rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider font-semibold" style="color: #D7D1C6;">
+          Dia Mais Crítico
+        </span>
+
+        <div id="kpi-dia" class="text-2xl font-extrabold mt-2" style="color: #F3F1ED;">
+          --
+        </div>
+
+        <p class="text-xs mt-1" style="color: #D7D1C6; opacity: 0.75;">
+          Dia da semana com mais alertas
+        </p>
+      </div>
+
+    </section>
+
+    <!-- BLOCO 2: GEOGRAFIA -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <div class="card-custom rounded-xl p-5">
+        <div class="mb-4 pb-3 border-b" style="border-color: rgba(107, 111, 119, 0.3);">
+          <h2 class="text-base font-bold" style="color: #F3F1ED;">
+            1. Geografia — Rodovias Mais Perigosas
+          </h2>
+
+          <p class="text-xs" style="color: #D7D1C6;">
+            Trechos críticos para redobrar atenção ou desviar na rota
+          </p>
+        </div>
+
+        <div id="lista-rodovias" class="space-y-3.5"></div>
+      </div>
+
+      <div class="card-custom rounded-xl p-5">
+        <div class="mb-4 pb-3 border-b" style="border-color: rgba(107, 111, 119, 0.3);">
+          <h2 class="text-base font-bold" style="color: #F3F1ED;">
+            2. Geografia — Comparativo por Estado (UF)
+          </h2>
+
+          <p class="text-xs" style="color: #D7D1C6;">
+            Use o filtro no topo para isolar as rodovias de um estado
+          </p>
+        </div>
+
+        <div class="h-72">
+          <canvas id="chart-estados"></canvas>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- BLOCO 3: TEMPO -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <div class="lg:col-span-2 card-custom rounded-xl p-5">
+        <div class="mb-4 pb-3 border-b" style="border-color: rgba(107, 111, 119, 0.3);">
+          <h2 class="text-base font-bold" style="color: #F3F1ED;">
+            3. Tempo — Evolução Mês a Mês
+          </h2>
+
+          <p class="text-xs" style="color: #D7D1C6;">
+            Acompanhe subidas e quedas no volume de acidentes ao longo do ano
+          </p>
+        </div>
+
+        <div class="h-64">
+          <canvas id="chart-mensal"></canvas>
+        </div>
+      </div>
+
+      <div class="card-custom rounded-xl p-5">
+        <div class="mb-4 pb-3 border-b" style="border-color: rgba(107, 111, 119, 0.3);">
+          <h2 class="text-base font-bold" style="color: #F3F1ED;">
+            4. Tempo — Dias da Semana
+          </h2>
+
+          <p class="text-xs" style="color: #D7D1C6;">
+            Volume de ocorrências por dia
+          </p>
+        </div>
+
+        <div class="h-64">
+          <canvas id="chart-dias"></canvas>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- BLOCO 4: NATUREZA -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <div class="card-custom rounded-xl p-5">
+        <div class="mb-4 pb-3 border-b" style="border-color: rgba(107, 111, 119, 0.3);">
+          <h2 class="text-base font-bold" style="color: #F3F1ED;">
+            5. Natureza — Principais Tipos de Ocorrência
+          </h2>
+
+          <p class="text-xs" style="color: #D7D1C6;">
+            O que mais acontece na pista (colisão, saída de pista, tombamento)
+          </p>
+        </div>
+
+        <div class="h-64">
+          <canvas id="chart-tipos"></canvas>
+        </div>
+      </div>
+
+      <div class="card-custom rounded-xl p-5">
+        <div class="mb-4 pb-3 border-b" style="border-color: rgba(107, 111, 119, 0.3);">
+          <h2 class="text-base font-bold" style="color: #F3F1ED;">
+            6. Natureza — Principais Causas Apontadas
+          </h2>
+
+          <p class="text-xs" style="color: #D7D1C6;">
+            Fatores que mais provocam acidentes no trecho selecionado
+          </p>
+        </div>
+
+        <div id="lista-causas" class="space-y-3.5"></div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- JAVASCRIPT -->
+  <script>
+    const charts = {};
+
+    const mesInicial = "{{ mes_atual }}";
+
+    if (mesInicial && mesInicial !== "{{ mes_atual }}") {
+      document.getElementById("filtro-mes").value = mesInicial;
+    }
+
+    // CONFIGURAÇÃO DOS GRÁFICOS
+    function renderizarGrafico(
+      id,
+      tipo,
+      labels,
+      dados,
+      corFundo,
+      corBorda,
+      horizontal = false
+    ) {
+      if (charts[id]) {
+        charts[id].destroy();
+      }
+
+      const ctx = document.getElementById(id).getContext("2d");
+
+      charts[id] = new Chart(ctx, {
+        type: tipo,
+
+        data: {
+          labels: labels,
+
+          datasets: [{
+            label: "Ocorrências",
+            data: dados,
+            backgroundColor: corFundo,
+            borderColor: corBorda,
+            borderWidth: 2,
+            borderRadius: 6,
+            tension: 0.3,
+            fill: tipo === "line" ? "start" : false
+          }]
+        },
+
+        options: {
+          indexAxis: horizontal ? "y" : "x",
+          responsive: true,
+          maintainAspectRatio: false,
+
+          plugins: {
+            legend: {
+              display: false
+            }
+          },
+
+          scales: {
+            x: {
+              ticks: {
+                color: "#D7D1C6"
+              },
+
+              grid: {
+                color: "rgba(107, 111, 119, 0.2)"
+              }
+            },
+
+            y: {
+              ticks: {
+                color: "#D7D1C6"
+              },
+
+              grid: {
+                color: "rgba(107, 111, 119, 0.2)"
+              },
+
+              beginAtZero: true
+            }
+          }
+        }
+      });
+    }
+
+
+    // CARREGAMENTO DO PAINEL
+    async function carregarPainel() {
+
+      const ano = document.getElementById("filtro-ano").value;
+      const mes = document.getElementById("filtro-mes").value;
+      const uf = document.getElementById("filtro-uf").value;
+
+      const params = new URLSearchParams({ ano });
+
+      if (mes) params.append("mes", mes);
+      if (uf) params.append("uf", uf);
+
+      try {
+
+        const resp = await fetch(
+          `/api/dashboard/caminhoneiro?${params.toString()}`
+        );
+
+        if (!resp.ok) {
+          throw new Error(`Erro HTTP: ${resp.status}`);
+        }
+
+        const data = await resp.json();
+
+
+        // 1. KPIs E ALTA/BAIXA
+
+        document.getElementById("kpi-total").textContent =
+          data.resumo.total_acidentes.toLocaleString("pt-BR");
+
+        document.getElementById("kpi-rodovia").textContent =
+          data.resumo.rodovia_critica;
+
+        document.getElementById("kpi-dia").textContent =
+          data.resumo.dia_critico;
+
+        const varPct = data.resumo.variacao_pct;
+
+        const elVar = document.getElementById("kpi-variacao");
+        const elBadge = document.getElementById("kpi-badge");
+
+        elVar.textContent = `${varPct > 0 ? "+" : ""}${varPct}%`;
+
+        if (varPct > 0) {
+
+          elVar.style.color = "#C81D1D";
+
+          elBadge.textContent = "▲ ALTA";
+          elBadge.style.backgroundColor = "#C81D1D";
+          elBadge.style.color = "#F3F1ED";
+          elBadge.style.border = "none";
+
+        } else if (varPct < 0) {
+
+          elVar.style.color = "#D7D1C6";
+
+          elBadge.textContent = "▼ QUEDA";
+          elBadge.style.backgroundColor = "#2B2D31";
+          elBadge.style.color = "#D7D1C6";
+          elBadge.style.border = "1px solid #D7D1C6";
+
+        } else {
+
+          elVar.style.color = "#F3F1ED";
+
+          elBadge.textContent = "ESTÁVEL";
+          elBadge.style.backgroundColor = "#6B6F77";
+          elBadge.style.color = "#F3F1ED";
+          elBadge.style.border = "none";
+        }
+
+        document.getElementById("kpi-comparativo-texto").textContent =
+          `Mês ref.: ${data.resumo.mes_atual.toLocaleString("pt-BR")} vs. Anterior: ${data.resumo.mes_anterior.toLocaleString("pt-BR")}`;
+
+
+        // 2. RANKING DE RODOVIAS
+
+        const listaRodovias = document.getElementById("lista-rodovias");
+
+        const maxRod = data.geografia.rodovias[0]?.acidentes || 1;
+
+        listaRodovias.innerHTML = data.geografia.rodovias.map((r, i) => {
+
+          const pct = Math.round((r.acidentes / maxRod) * 100);
+
+          const corBarra =
+            i === 0
+              ? "#C81D1D"
+              : i === 1
+                ? "rgba(200, 29, 29, 0.7)"
+                : "#D7D1C6";
+
+          return `
+            <div>
+              <div class="flex justify-between text-sm mb-1">
+
+                <span class="font-semibold" style="color: #F3F1ED;">
+                  ${i + 1}º ${r.rodovia}
+
+                  <span class="text-xs" style="color: #D7D1C6;">
+                    (${r.uf})
+                  </span>
+                </span>
+
+                <span class="font-bold" style="color: ${i === 0 ? '#C81D1D' : '#D7D1C6'};">
+                  ${r.acidentes.toLocaleString("pt-BR")} ocorrências
+                </span>
+
+              </div>
+
+              <div class="w-full rounded-full h-2.5" style="background-color: #2B2D31;">
+
+                <div
+                  class="h-2.5 rounded-full transition-all duration-300"
+                  style="width: ${pct}%; background-color: ${corBarra};">
+                </div>
+
+              </div>
+            </div>
+          `;
+
+        }).join("") || `
+          <p class="text-sm" style="color: #D7D1C6;">
+            Sem registros para este filtro.
+          </p>
+        `;
+
+
+        // 3. GRÁFICO DE ESTADOS
+
+        const coresEstados = data.geografia.estados.map(
+          (_, idx) => idx === 0 ? "#C81D1D" : "#D7D1C6"
+        );
+
+        renderizarGrafico(
+          "chart-estados",
+          "bar",
+          data.geografia.estados.map(e => e.uf),
+          data.geografia.estados.map(e => e.acidentes),
+          coresEstados,
+          coresEstados
+        );
+
+
+        // 4. GRÁFICOS DE TEMPO
+
+        renderizarGrafico(
+          "chart-mensal",
+          "line",
+          data.tempo.mensal.map(m => m.mes),
+          data.tempo.mensal.map(m => m.acidentes),
+          "rgba(200, 29, 29, 0.25)",
+          "#C81D1D"
+        );
+
+        renderizarGrafico(
+          "chart-dias",
+          "bar",
+          data.tempo.dias_semana.map(d => d.dia),
+          data.tempo.dias_semana.map(d => d.acidentes),
+          "#D7D1C6",
+          "#F3F1ED"
+        );
+
+
+        // 5. NATUREZA: TIPOS DE OCORRÊNCIA
+
+        renderizarGrafico(
+          "chart-tipos",
+          "bar",
+          data.natureza.tipos.map(t => t.tipo),
+          data.natureza.tipos.map(t => t.total),
+          "#D7D1C6",
+          "#F3F1ED",
+          true
+        );
+
+
+        // 6. PRINCIPAIS CAUSAS
+
+        const listaCausas = document.getElementById("lista-causas");
+
+        const maxCausa = data.natureza.causas[0]?.total || 1;
+
+        listaCausas.innerHTML = data.natureza.causas.map((c, i) => {
+
+          const pct = Math.round((c.total / maxCausa) * 100);
+
+          const corCausa = i === 0 ? "#C81D1D" : "#D7D1C6";
+
+          return `
+            <div>
+
+              <div class="flex justify-between text-sm mb-1 gap-2">
+
+                <span class="truncate" style="color: #F3F1ED;">
+                  ${i + 1}º ${c.causa}
+                </span>
+
+                <span class="font-semibold shrink-0" style="color: #D7D1C6;">
+                  ${c.total.toLocaleString("pt-BR")}
+                </span>
+
+              </div>
+
+              <div class="w-full rounded-full h-2" style="background-color: #2B2D31;">
+
+                <div
+                  class="h-2 rounded-full transition-all duration-300"
+                  style="width: ${pct}%; background-color: ${corCausa};">
+                </div>
+
+              </div>
+
+            </div>
+          `;
+
+        }).join("") || `
+          <p class="text-sm" style="color: #D7D1C6;">
+            Sem registros para este filtro.
+          </p>
+        `;
+
+      } catch (error) {
+
+        console.error("Erro ao carregar o painel:", error);
+
+      }
+    }
+
+
+    // EVENTOS DOS FILTROS
+
+    ["filtro-uf", "filtro-mes", "filtro-ano"].forEach(id => {
+
+      document.getElementById(id).addEventListener(
+        "change",
+        carregarPainel
+      );
+
+    });
+
+
+    // INICIALIZAÇÃO
+
+    carregarPainel();
+
+  </script>
+
+</body>
+</html>
